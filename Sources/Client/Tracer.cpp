@@ -17,6 +17,9 @@ DEFINE_SPADES_SETTING(cg_tracerLights, "0");
 
 namespace spades {
 	namespace client {
+		Tracer::Tracer(Client& _client, Vector3 p1, Vector3 p2, float bulletVel, bool shotgun)
+		    : Tracer(_client, p1, p2, bulletVel, shotgun, Options{}) {}
+
 		Tracer::Tracer(Client& _client, Vector3 p1, Vector3 p2, float bulletVel, bool shotgun,
 		               Options options)
 		    : client(_client), startPos(p1), velocity(bulletVel), shotgun(shotgun),

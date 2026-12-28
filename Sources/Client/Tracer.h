@@ -43,8 +43,8 @@ namespace spades {
 			Options options;
 
 		public:
-			Tracer(Client&, Vector3 p1, Vector3 p2, float bulletVel, bool shotgun,
-			       Options options = Options{});
+			Tracer(Client&, Vector3 p1, Vector3 p2, float bulletVel, bool shotgun);
+			Tracer(Client&, Vector3 p1, Vector3 p2, float bulletVel, bool shotgun, Options options);
 			~Tracer();
 
 			void ExpireNow() { forceExpire = true; }
