@@ -7,7 +7,11 @@
 #include "BulletTrailsModule.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <deque>
+#include <iterator>
+#include <memory>
+#include <utility>
 
 #include <Client/Client.h>
 #include <Client/IImage.h>

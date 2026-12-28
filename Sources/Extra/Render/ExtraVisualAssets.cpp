@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 #include <Client/IImage.h>
 #include <Client/IModel.h>
