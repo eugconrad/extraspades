@@ -23,6 +23,7 @@
 #include "ConfigDesigners.h"
 #include "PreferenceView.h"
 #include <Client/Fonts.h>
+#include <Extra/UI/ExtraOptionsPanel.h>
 #include <Client/IRenderer.h>
 #include <Core/Strings.h>
 #include <Gui/UI/Framework/UIManager.h>
@@ -105,6 +106,7 @@ namespace spades {
 			Handle<HeadingNavIndex> rendererNav = Handle<HeadingNavIndex>::New();
 			Handle<HeadingNavIndex> controlsNav = Handle<HeadingNavIndex>::New();
 			Handle<HeadingNavIndex> miscNav = Handle<HeadingNavIndex>::New();
+			Handle<HeadingNavIndex> extraNav = Handle<HeadingNavIndex>::New();
 
 			AddTab(Handle<GameOptionsPanel>::New(manager, options, fontManager,
 			                                     gameNav.GetPointerOrNull())
@@ -129,6 +131,10 @@ namespace spades {
 			                                     miscNav.GetPointerOrNull())
 			           .GetPointerOrNull(),
 			       _Tr("Preferences", "Misc"), miscNav.GetPointerOrNull());
+			AddTab(Handle<ExtraOptionsPanel>::New(manager, options, fontManager,
+			                                      extraNav.GetPointerOrNull())
+			           .GetPointerOrNull(),
+			       _Tr("ExtraSpades", "ExtraSpades"), extraNav.GetPointerOrNull());
 
 			float backButtonTop = tabTop + static_cast<float>(tabs.size()) * tabRowHeight + 5.0F;
 
