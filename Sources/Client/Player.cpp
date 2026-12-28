@@ -30,6 +30,8 @@
 #include "IWorldListener.h"
 #include "Weapon.h"
 #include "World.h"
+#include <Extra/Grenades/GrenadeSimulation.h>
+#include <Extra/Grenades/GrenadeVisualsModule.h>
 #include <Core/Debug.h>
 #include <Core/Exception.h>
 #include <Core/Settings.h>
@@ -164,16 +166,37 @@ namespace spades {
 					}
 				}
 			} else if (tool == ToolGrenade && isLocal) {
-				if (world.GetTime() < nextGrenadeTime)
+				const bool tactical = extra::GrenadeVisualsModule::IsTacticalGrenadesEnabled();
+				if (world.GetTime() < nextGrenadeTime || grenades <= 0) {
 					newInput.primary = false;
-				if (grenades <= 0)
-					newInput.primary = false;
+					if (tactical)
+						newInput.secondary = false;
+				}
+
+				if (tactical) {
+					if (newInput.secondary && weapInput.primary && cookingGrenade) {
+						ThrowImpactGrenade();
+						newInput.primary = false;
+						newInput.secondary = false;
+						weapInput = newInput;
+						return;
+					}
+					if (newInput.primary)
+						newInput.secondary = false;
+				}
 
 				if (newInput.primary != weapInput.primary) {
 					if (newInput.primary) {
 						CookGrenade();
 					} else {
 						ThrowGrenade();
+					}
+				}
+				if (tactical && newInput.secondary != weapInput.secondary) {
+					if (newInput.secondary) {
+						CookGrenade();
+					} else {
+						ThrowImpactGrenade();
 					}
 				}
 			} else if (tool == ToolBlock && isLocal) {
@@ -530,7 +553,10 @@ namespace spades {
 				if (weapInput.primary && world.GetTime() > nextBlockTime)
 					nextBlockTime = world.GetTime() + primaryDelay;
 			} else if (tool == ToolGrenade) {
-				if (GetGrenadeCookTime() >= 3.0F)
+				const bool holdingImpactRmb =
+				  isLocal && extra::GrenadeVisualsModule::IsTacticalGrenadesEnabled() &&
+				  weapInput.secondary;
+				if (!holdingImpactRmb && GetGrenadeCookTime() >= extra::kGrenadeMaxFuseSeconds)
 					ThrowGrenade();
 
 				if (!isLocal) {
@@ -942,6 +968,39 @@ namespace spades {
 					grenades--;
 			} else {
 				// grenade packet will be sent by server
+				if (world.GetListener())
+					world.GetListener()->PlayerThrewGrenade(*this, {});
+			}
+
+			cookingGrenade = false;
+			nextGrenadeTime = world.GetTime() + GetToolPrimaryDelay(tool);
+		}
+
+		void Player::ThrowImpactGrenade() {
+			SPADES_MARK_FUNCTION();
+
+			if (!cookingGrenade)
+				return;
+
+			if (IsLocalPlayer()) {
+				Vector3 const dir = GetFront();
+				Vector3 const muzzle = GetEye() + (dir * 0.1F);
+				Vector3 const vel = alive ? (dir + GetVelocity()) : Vector3(0, 0, 0);
+
+				float fuse = extra::kGrenadeMaxFuseSeconds;
+				if (const Handle<GameMap>& map = world.GetMap()) {
+					extra::EstimateGrenadeImpactFuse(
+					  *map, muzzle, vel, extra::GrenadeVisualsModule::GetTrajectoryStep(),
+					  extra::kGrenadeMaxFuseSeconds, fuse);
+				}
+
+				auto nade = stmp::make_unique<Grenade>(world, playerId, muzzle, vel, fuse);
+				if (world.GetListener())
+					world.GetListener()->PlayerThrewGrenade(*this, *nade);
+				world.AddGrenade(std::move(nade));
+				if (grenades > 0)
+					grenades--;
+			} else {
 				if (world.GetListener())
 					world.GetListener()->PlayerThrewGrenade(*this, {});
 			}
