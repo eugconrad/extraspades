@@ -2080,6 +2080,11 @@ namespace spades {
 
 				font.Draw(stockStr, pos + MakeVector2(1, 1), 1.0F, shadowColor);
 				font.Draw(stockStr, pos, 1.0F, drawIcon ? stockCol : ammoCol);
+
+				if (curToolType == Player::ToolGrenade && !extra->IsFreecamEnabled()) {
+					extra->DrawGrenadeHud(*renderer, *fontManager, MakeVector2(x, pos.y), color,
+					                      TrKey(cg_keyReloadWeapon));
+				}
 			}
 
 			// draw player health

@@ -954,7 +954,8 @@ namespace spades {
 				return;
 
 			if (IsLocalPlayer()) {
-				Vector3 const dir = GetFront();
+				Vector3 const dir =
+				  extra::ComputeGrenadeThrowDirection(GetFront(), grenadeThrowPitchOffsetDeg);
 				Vector3 const muzzle = GetEye() + (dir * 0.1F);
 				Vector3 const vel = alive ? (dir + GetVelocity()) : Vector3(0, 0, 0);
 
@@ -983,7 +984,8 @@ namespace spades {
 				return;
 
 			if (IsLocalPlayer()) {
-				Vector3 const dir = GetFront();
+				Vector3 const dir =
+				  extra::ComputeGrenadeThrowDirection(GetFront(), grenadeThrowPitchOffsetDeg);
 				Vector3 const muzzle = GetEye() + (dir * 0.1F);
 				Vector3 const vel = alive ? (dir + GetVelocity()) : Vector3(0, 0, 0);
 

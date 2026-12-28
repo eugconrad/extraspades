@@ -38,8 +38,10 @@ namespace spades {
 				"es_grenadeTrailPersist",
 				"es_grenadeTrailMaxPoints",
 				"es_grenadeTrajectory",
+				"es_grenadeTrajectoryAlways",
 				"es_grenadeTrajectoryStep",
 				"es_grenadeTrajectoryMaxPoints",
+				"es_grenadeHighArcPitch",
 				"es_tacticalGrenades",
 				"es_killFlash",
 				"es_killFlashDuration",
@@ -138,6 +140,15 @@ namespace spades {
 
 			layouter->AddToggleField(_Tr("ExtraSpades", "Trajectory Preview"),
 			                         "es_grenadeTrajectory");
+			layouter->AddToggleField(_Tr("ExtraSpades", "Always Preview When Holding"),
+			                         "es_grenadeTrajectoryAlways");
+			layouter->AddSliderField(_Tr("ExtraSpades", "High-Arc Throw Offset"),
+			                         "es_grenadeHighArcPitch", 5.0F, 42.0F, 1.0F,
+			                         NumberFormatter(0, " deg"));
+			layouter->AddHelp(_Tr("ExtraSpades",
+			                      "Press Reload [R] while holding a grenade to toggle between "
+			                      "normal (low) and high-arc throw trajectories. Smoothly "
+			                      "tapers to zero when looking steeply down or up."));
 			layouter->AddSliderField(_Tr("ExtraSpades", "Trajectory Step"),
 			                         "es_grenadeTrajectoryStep", 0.01F, 0.1F, 0.005F,
 			                         NumberFormatter(3, "s"));

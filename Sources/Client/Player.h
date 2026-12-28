@@ -132,6 +132,7 @@ namespace spades {
 			IntVector3 pendingPlaceBlockPos;
 
 			float respawnTime;
+			float grenadeThrowPitchOffsetDeg = 0.0F;
 
 			void MoveCorpse(float fsynctics);
 			void MovePlayer(float fsynctics);
@@ -260,6 +261,9 @@ namespace spades {
 
 			float GetGrenadeCookTime();
 			bool IsCookingGrenade() { return cookingGrenade; }
+			void SetGrenadeThrowPitchOffset(float degrees) {
+				grenadeThrowPitchOffsetDeg = degrees;
+			}
 			
 			float GetToolPrimaryDelay(ToolType);
 			float GetToolSecondaryDelay(ToolType);

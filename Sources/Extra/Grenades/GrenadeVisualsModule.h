@@ -15,6 +15,7 @@
 namespace spades {
 	namespace client {
 		class Client;
+		class FontManager;
 		class IRenderer;
 		class Player;
 
@@ -38,6 +39,7 @@ namespace spades {
 				ExtraVisualAssets& assets;
 				std::unordered_map<uint64_t, LiveTrail> liveTrails;
 				std::vector<PersistedTrail> persistedTrails;
+				bool highArcThrow = false;
 
 				void DrawTrajectoryPreview(IRenderer& renderer, Player& player) const;
 				void DrawTrailRibbon(IRenderer& renderer, const std::vector<Vector3>& points,
@@ -51,6 +53,13 @@ namespace spades {
 				void Update(float dt);
 				void DrawWorld(IRenderer& renderer) const;
 				void DrawTrajectory(IRenderer& renderer) const;
+				void DrawHud(IRenderer& renderer, FontManager& fontManager,
+				             const Vector2& bottomRight, const Vector4& hudColor,
+				             const std::string& toggleKeyLabel) const;
+
+				void ToggleThrowMode();
+				bool IsHighArcThrow() const { return highArcThrow; }
+				float GetActiveThrowPitchOffsetDeg() const;
 
 				static bool IsTacticalGrenadesEnabled();
 				static float GetTrajectoryStep();

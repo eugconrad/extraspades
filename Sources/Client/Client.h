@@ -332,13 +332,6 @@ namespace spades {
 			 *	- Tool-specific status — e.g., out of ammo, out of block, "cannot build there"
 			 *	- Firing rate limit imposed by the tool
 			 */
-			bool CanLocalPlayerUseTool();
-			bool CanLocalPlayerUseWeapon();
-			bool CanLocalPlayerReloadWeapon();
-
-			/** Retrieves `ClientPlayer` for the local player, or `{}` if it does not exist. */
-			stmp::optional<ClientPlayer&> GetLocalClientPlayer();
-
 			void SetSelectedTool(Player::ToolType, bool quiet = false);
 
 			// view
@@ -843,6 +836,10 @@ namespace spades {
 			const Teamplay& GetTeamplay() const { return *teamplay; }
 
 			// ── ExtraSpades public host API (no friend classes) ──
+			bool CanLocalPlayerUseTool();
+			bool CanLocalPlayerUseWeapon();
+			bool CanLocalPlayerReloadWeapon();
+			stmp::optional<ClientPlayer&> GetLocalClientPlayer();
 			void ShowNotice(const std::string& message);
 			void ClearTransientInputState();
 			void SendIdlePlayerInput();

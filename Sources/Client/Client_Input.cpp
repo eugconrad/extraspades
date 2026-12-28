@@ -985,6 +985,12 @@ namespace spades {
 				} else if (CheckKey(cg_keyReloadWeapon, name)) {
 					if (extra->IsFreecamEnabled())
 						return;
+					if (!localPlayerIsSpectator && localPlayerIsAlive && p.IsToolGrenade()) {
+						if (down)
+							extra->ToggleGrenadeThrowMode();
+						reloadKeyPressed = false;
+						return;
+					}
 					reloadKeyPressed = down;
 				} else if (CheckKey(cg_keyToolSpade, name) && down) {
 					if (!localPlayerIsSpectator && !extra->IsFreecamEnabled() && localPlayerIsAlive)

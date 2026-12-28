@@ -73,6 +73,14 @@ namespace spades {
 				camera.DrawHudOverlays(renderer, fontManager);
 			}
 
+			void ExtraClientExtension::DrawGrenadeHud(IRenderer& renderer,
+			                                          FontManager& fontManager,
+			                                          const Vector2& bottomRight,
+			                                          const Vector4& hudColor,
+			                                          const std::string& toggleKeyLabel) const {
+				grenades.DrawHud(renderer, fontManager, bottomRight, hudColor, toggleKeyLabel);
+			}
+
 			void ExtraClientExtension::RegisterTracer(int playerId, Tracer* tracer) {
 				bulletTrails.RegisterTracer(playerId, tracer);
 			}

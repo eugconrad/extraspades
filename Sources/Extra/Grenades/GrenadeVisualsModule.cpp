@@ -11,13 +11,18 @@
 
 #include "GrenadeSimulation.h"
 #include <Client/Client.h>
+#include <Client/Fonts.h>
 #include <Client/Grenade.h>
+#include <Client/IAudioChunk.h>
+#include <Client/IAudioDevice.h>
+#include <Client/IFont.h>
 #include <Client/IImage.h>
 #include <Client/IModel.h>
 #include <Client/IRenderer.h>
 #include <Client/Player.h>
 #include <Client/World.h>
 #include <Core/Settings.h>
+#include <Core/Strings.h>
 #include <Extra/Render/ExtraVisualAssets.h>
 
 DEFINE_SPADES_SETTING(es_grenadeTrail, "1");
@@ -25,8 +30,10 @@ DEFINE_SPADES_SETTING(es_grenadeTrailPersist, "15.0");
 DEFINE_SPADES_SETTING(es_grenadeTrailMaxPoints, "96");
 
 DEFINE_SPADES_SETTING(es_grenadeTrajectory, "1");
+DEFINE_SPADES_SETTING(es_grenadeTrajectoryAlways, "1");
 DEFINE_SPADES_SETTING(es_grenadeTrajectoryStep, "0.033");
 DEFINE_SPADES_SETTING(es_grenadeTrajectoryMaxPoints, "96");
+DEFINE_SPADES_SETTING(es_grenadeHighArcPitch, "32.0");
 
 DEFINE_SPADES_SETTING(es_tacticalGrenades, "1");
 
@@ -62,6 +69,9 @@ namespace spades {
 				constexpr float kGhostGrenadeOpacity = 0.85F;
 				constexpr float kEndpointLightRadius = 4.5F;
 				constexpr float kEndpointLightIntensity = 0.32F;
+				constexpr float kSprintPreviewAlpha = 0.18F;
+				constexpr float kMinHighArcPitchDeg = 5.0F;
+				constexpr float kMaxHighArcPitchDeg = 42.0F;
 
 				struct BounceMarker {
 					Vector3 position;
@@ -161,6 +171,23 @@ namespace spades {
 			void GrenadeVisualsModule::ResetForWorld() {
 				liveTrails.clear();
 				persistedTrails.clear();
+				highArcThrow = false;
+			}
+
+			void GrenadeVisualsModule::ToggleThrowMode() {
+				highArcThrow = !highArcThrow;
+				if (!client.IsMuted()) {
+					Handle<IAudioChunk> c =
+					  client.GetAudioDevice().RegisterSound("Sounds/Weapons/SwitchLocal.opus");
+					client.GetAudioDevice().PlayLocal(c.GetPointerOrNull(), AudioParam());
+				}
+			}
+
+			float GrenadeVisualsModule::GetActiveThrowPitchOffsetDeg() const {
+				if (!highArcThrow)
+					return 0.0F;
+				return Clamp(static_cast<float>(es_grenadeHighArcPitch), kMinHighArcPitchDeg,
+				             kMaxHighArcPitchDeg);
 			}
 
 			bool GrenadeVisualsModule::IsTacticalGrenadesEnabled() {
@@ -318,7 +345,14 @@ namespace spades {
 
 			void GrenadeVisualsModule::DrawTrajectoryPreview(IRenderer& renderer,
 			                                                 Player& player) const {
-				if (!player.IsAlive() || !player.IsToolGrenade() || !player.IsCookingGrenade())
+				if (!player.IsAlive() || !player.IsToolGrenade() || player.GetNumGrenades() <= 0 ||
+				    client.IsFreecamActive()) {
+					return;
+				}
+
+				const bool cooking = player.IsCookingGrenade();
+				const bool alwaysShow = static_cast<int>(es_grenadeTrajectoryAlways) != 0;
+				if (!cooking && !alwaysShow)
 					return;
 
 				World* world = client.GetWorld();
@@ -328,20 +362,24 @@ namespace spades {
 				if (!map)
 					return;
 
+				const bool readyToThrow =
+				  cooking || (client.CanLocalPlayerUseTool() && player.IsReadyToUseTool());
+				const float visibilityAlpha = readyToThrow ? 1.0F : kSprintPreviewAlpha;
+
+				const float visualStep = GetTrajectoryStep();
 				const int maxVisualPoints =
 				  std::max(8, static_cast<int>(es_grenadeTrajectoryMaxPoints));
 				const bool impactPreview =
-				  IsTacticalGrenadesEnabled() && player.GetWeaponInput().secondary;
+				  cooking && IsTacticalGrenadesEnabled() && player.GetWeaponInput().secondary;
 
 				const float now = client.GetTime();
-				const float cookTime = player.GetGrenadeCookTime();
+				const float cookTime = cooking ? player.GetGrenadeCookTime() : 0.0F;
 				const float simDuration = impactPreview
 				                            ? kGrenadeMaxFuseSeconds
 				                            : std::max(0.1F, kGrenadeMaxFuseSeconds - cookTime);
-				const float visualStep = std::max(
-				  GetTrajectoryStep(),
-				  simDuration / static_cast<float>(std::max(8, maxVisualPoints - 4)));
-				const float subStep = std::min(visualStep, kPhysicsSubstepSeconds);
+				const float stepClamped = std::max(
+				  visualStep, simDuration / static_cast<float>(std::max(8, maxVisualPoints - 4)));
+				const float subStep = std::min(stepClamped, kPhysicsSubstepSeconds);
 				const float fuseUrgency = impactPreview
 				                            ? 0.0F
 				                            : Clamp((cookTime - (kGrenadeMaxFuseSeconds - 1.25F)) / 1.25F,
@@ -350,14 +388,16 @@ namespace spades {
 				  impactPreview ? (0.95F + 0.05F * sinf(now * 6.0F))
 				                : (1.0F + fuseUrgency * 0.18F * sinf(now * 16.0F));
 
-				const Vector3 front = player.GetFront();
+				const Vector3 viewFront = player.GetFront();
+				const Vector3 throwDir =
+				  ComputeGrenadeThrowDirection(viewFront, GetActiveThrowPitchOffsetDeg());
 				const Vector3 right = player.GetRight();
 				const Vector3 up = player.GetUp();
 				const Vector3 handOffset =
-				  right * kHandOffsetRight + up * kHandOffsetUp + front * kHandOffsetForward;
+				  right * kHandOffsetRight + up * kHandOffsetUp + viewFront * kHandOffsetForward;
 
-				Vector3 pos = player.GetEye() + (front * 0.1F);
-				Vector3 vel = front + player.GetVelocity();
+				Vector3 pos = player.GetEye() + (throwDir * 0.1F);
+				Vector3 vel = throwDir + player.GetVelocity();
 
 				std::vector<Vector3> pts;
 				std::vector<float> cumDist;
@@ -421,7 +461,7 @@ namespace spades {
 							cumDist.push_back(totalDist);
 							sampleAccum = 0.0F;
 						}
-					} else if (sampleAccum >= visualStep - 1e-4F || t >= simDuration - 1e-4F) {
+					} else if (sampleAccum >= stepClamped - 1e-4F || t >= simDuration - 1e-4F) {
 						totalDist += (pos - pts.back()).GetLength();
 						pts.push_back(pos);
 						cumDist.push_back(totalDist);
@@ -454,11 +494,13 @@ namespace spades {
 						const float t = static_cast<float>(i) / static_cast<float>(visualPts.size());
 						const float fadeIn = SmoothStep01(t / 0.08F);
 						const Vector3 c = TrajectoryColor(impactPreview, t, fuseUrgency);
-						renderer.AddDebugLine(visualPts[i - 1], visualPts[i],
-						                      MakeVector4(c.x, c.y, c.z, 0.90F * fadeIn));
+						renderer.AddDebugLine(
+						  visualPts[i - 1], visualPts[i],
+						  MakeVector4(c.x, c.y, c.z, 0.90F * fadeIn * visibilityAlpha));
 					}
 					const float m = 0.25F;
-					const Vector4 ec = MakeVector4(endColor.x, endColor.y, endColor.z, 0.95F);
+					const Vector4 ec =
+					  MakeVector4(endColor.x, endColor.y, endColor.z, 0.95F * visibilityAlpha);
 					renderer.AddDebugLine(endPos - MakeVector3(m, 0, 0),
 					                      endPos + MakeVector3(m, 0, 0), ec);
 					renderer.AddDebugLine(endPos - MakeVector3(0, m, 0),
@@ -473,7 +515,7 @@ namespace spades {
 				for (std::size_t i = 1; i < visualPts.size(); ++i) {
 					const float t = static_cast<float>(i) / static_cast<float>(visualPts.size());
 					const float fadeIn = SmoothStep01(t / 0.08F);
-					const float alphaScale = fadeIn * Clamp(pulse, 0.85F, 1.15F);
+					const float alphaScale = fadeIn * Clamp(pulse, 0.85F, 1.15F) * visibilityAlpha;
 					const Vector3 c = TrajectoryColor(impactPreview, t, fuseUrgency);
 					const Vector3 coreColor = MixVec3(c, MakeVector3(1.0F, 1.0F, 1.0F), 0.25F);
 
@@ -493,7 +535,7 @@ namespace spades {
 					                            static_cast<float>(kMaxBounceRings + 1);
 					const Vector3 c = TrajectoryColor(impactPreview, 0.65F, fuseUrgency);
 					DrawSurfaceRing(renderer, *ringImage, bounces[i].position, bounces[i].normal,
-					                kBounceRingRadius, c, 0.85F * fade);
+					                kBounceRingRadius, c, 0.85F * fade * visibilityAlpha);
 				}
 
 				// Layer 3: impact/explosion endpoint (ring + glow + subtle light + ghost grenade).
@@ -501,29 +543,31 @@ namespace spades {
 				  kEndpointRingRadius * (0.96F + 0.06F * sinf(now * 6.0F));
 				if (endedOnSurface) {
 					DrawSurfaceRing(renderer, *ringImage, endSurfacePos, endNormal, endRingRadius,
-					                endColor, 0.95F);
+					                endColor, 0.95F * visibilityAlpha);
 				} else {
 					const Vector3 viewDir = viewOrigin - endPos;
 					const Vector3 billboardNormal = viewDir.GetSquaredLength() > 1e-4F
 					                                  ? viewDir.Normalize()
 					                                  : MakeVector3(0.0F, 0.0F, -1.0F);
 					DrawSurfaceRing(renderer, *ringImage, endPos, billboardNormal, endRingRadius,
-					                endColor, 0.92F);
+					                endColor, 0.92F * visibilityAlpha);
 				}
 
-				if (dotImage) {
+				if (dotImage && readyToThrow) {
 					const Vector3 glowPos =
 					  endedOnSurface ? (endSurfacePos + endNormal * kSurfaceRingOffset) : endPos;
 					renderer.SetColorAlphaPremultiplied(Premul(endColor, 0.55F * pulse));
 					renderer.AddSprite(*dotImage, glowPos, kEndpointGlowRadius * pulse, 0.0F);
 				}
 
-				DynamicLightParam light;
-				light.type = DynamicLightTypePoint;
-				light.origin = endedOnSurface ? (endSurfacePos + endNormal * 0.25F) : endPos;
-				light.radius = kEndpointLightRadius;
-				light.color = endColor * (kEndpointLightIntensity * pulse);
-				renderer.AddLight(light);
+				if (readyToThrow) {
+					DynamicLightParam light;
+					light.type = DynamicLightTypePoint;
+					light.origin = endedOnSurface ? (endSurfacePos + endNormal * 0.25F) : endPos;
+					light.radius = kEndpointLightRadius;
+					light.color = endColor * (kEndpointLightIntensity * pulse);
+					renderer.AddLight(light);
+				}
 
 				if (grenadeModel) {
 					Vector3 ghostPos = endPos;
@@ -539,10 +583,43 @@ namespace spades {
 					param.ghost = true;
 					param.castShadow = false;
 					param.drawOutline = false;
-					param.opacity = kGhostGrenadeOpacity;
+					param.opacity = kGhostGrenadeOpacity * visibilityAlpha;
 					param.customColor = endColor;
 					renderer.RenderModel(*grenadeModel, param);
 				}
+			}
+
+			void GrenadeVisualsModule::DrawHud(IRenderer& renderer, FontManager& fontManager,
+			                                   const Vector2& bottomRight, const Vector4& hudColor,
+			                                   const std::string& toggleKeyLabel) const {
+				IFont& font = fontManager.GetSmallFont();
+				const std::string modeLabel = highArcThrow
+				                                ? _Tr("ExtraSpades", "HIGH")
+				                                : _Tr("ExtraSpades", "LOW");
+				const std::string label =
+				  _Tr("ExtraSpades", "[{0}] THROW: {1}", toggleKeyLabel, modeLabel);
+
+				const Vector2 textSize = font.Measure(label);
+				const float padX = 7.0F;
+				const float padY = 3.0F;
+				const float boxW = textSize.x + padX * 2.0F;
+				const float boxH = textSize.y + padY * 2.0F;
+				const float x = floorf(bottomRight.x - boxW);
+				const float y = floorf(bottomRight.y - boxH - 6.0F);
+
+				const Vector4 accent = highArcThrow
+				                         ? MakeVector4(0.32F, 0.88F, 1.0F, 0.95F)
+				                         : MakeVector4(hudColor.x, hudColor.y, hudColor.z, 0.85F);
+
+				renderer.SetColorAlphaPremultiplied(MakeVector4(0.0F, 0.0F, 0.0F, 0.45F));
+				renderer.DrawFilledRect(x + 1.0F, y + 1.0F, x + boxW - 1.0F, y + boxH - 1.0F);
+
+				renderer.SetColorAlphaPremultiplied(
+				  MakeVector4(accent.x * 0.75F, accent.y * 0.75F, accent.z * 0.75F, 0.75F));
+				renderer.DrawOutlinedRect(x, y, x + boxW, y + boxH);
+
+				font.DrawShadow(label, MakeVector2(x + padX, y + padY), 1.0F, accent,
+				                MakeVector4(0.0F, 0.0F, 0.0F, 0.65F));
 			}
 
 			void GrenadeVisualsModule::DrawTrajectory(IRenderer& renderer) const {

@@ -56,6 +56,14 @@ namespace spades {
 				void DrawTrajectory(IRenderer& renderer) const;
 				void DrawHud(IRenderer& renderer) const;
 				void DrawHudOverlays(IRenderer& renderer, FontManager& fontManager) const;
+				void DrawGrenadeHud(IRenderer& renderer, FontManager& fontManager,
+				                    const Vector2& bottomRight, const Vector4& hudColor,
+				                    const std::string& toggleKeyLabel) const;
+
+				void ToggleGrenadeThrowMode() { grenades.ToggleThrowMode(); }
+				float GetGrenadeThrowPitchOffsetDeg() const {
+					return grenades.GetActiveThrowPitchOffsetDeg();
+				}
 
 				bool IsFreecamEnabled() const { return camera.IsFreecamEnabled(); }
 				bool ShouldBlockGameplayActions() const { return camera.IsFreecamEnabled(); }

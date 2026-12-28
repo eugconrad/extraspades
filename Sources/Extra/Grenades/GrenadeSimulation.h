@@ -29,6 +29,15 @@ namespace spades {
 			};
 
 			/**
+			 * Computes the grenade launch unit direction from the camera look vector.
+			 * When `maxPitchOffsetDeg > 0`, adds a smooth upward pitch offset centered on
+			 * level/forward aim that tapers cleanly to 0 when looking steeply downward or
+			 * upward, preserving `|dir| == 1.0`.
+			 */
+			Vector3 ComputeGrenadeThrowDirection(const Vector3& viewFront,
+			                                     float maxPitchOffsetDeg);
+
+			/**
 			 * Shared grenade physics integrator used by `Grenade::MoveGrenade`,
 			 * trajectory preview, and optional tactical impact-fuse estimation.
 			 */

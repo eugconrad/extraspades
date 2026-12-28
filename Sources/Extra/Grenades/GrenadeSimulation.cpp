@@ -14,6 +14,60 @@
 namespace spades {
 	namespace client {
 		namespace extra {
+			namespace {
+				constexpr float kDownFadeStartDeg = -25.0F;
+				constexpr float kDownFadeEndDeg = 0.0F;
+				constexpr float kUpFadeStartDeg = 15.0F;
+				constexpr float kMinUpFadeEndDeg = 82.0F;
+				constexpr float kMaxLookPitchDeg = 89.0F;
+
+				float SmoothStep01(float x) {
+					x = Clamp(x, 0.0F, 1.0F);
+					return x * x * (3.0F - 2.0F * x);
+				}
+			} // namespace
+
+			Vector3 ComputeGrenadeThrowDirection(const Vector3& viewFront,
+			                                     float maxPitchOffsetDeg) {
+				if (viewFront.GetSquaredLength() < 1e-8F)
+					return MakeVector3(1.0F, 0.0F, 0.0F);
+
+				const Vector3 o = viewFront.Normalize();
+				if (maxPitchOffsetDeg <= 0.01F)
+					return o;
+
+				const float yaw = atan2f(o.y, o.x);
+				// ZeroSpades pitch convention: +Z is down, so positive pitch looks UP.
+				float pitchRad = -atan2f(o.z, o.GetLength2D());
+				const float pitchDeg = RAD2DEG(pitchRad);
+
+				const float upFadeEndDeg =
+				  Clamp(std::max(kMinUpFadeEndDeg, kUpFadeStartDeg + maxPitchOffsetDeg * 1.65F),
+				        kUpFadeStartDeg + 10.0F, kMaxLookPitchDeg);
+
+				float weight = 0.0F;
+				if (pitchDeg <= kDownFadeStartDeg) {
+					weight = 0.0F;
+				} else if (pitchDeg < kDownFadeEndDeg) {
+					weight = SmoothStep01((pitchDeg - kDownFadeStartDeg) /
+					                      (kDownFadeEndDeg - kDownFadeStartDeg));
+				} else if (pitchDeg <= kUpFadeStartDeg) {
+					weight = 1.0F;
+				} else if (pitchDeg < upFadeEndDeg) {
+					weight = SmoothStep01((upFadeEndDeg - pitchDeg) /
+					                      (upFadeEndDeg - kUpFadeStartDeg));
+				}
+
+				const float maxRad = DEG2RAD(kMaxLookPitchDeg);
+				pitchRad = Clamp(pitchRad + DEG2RAD(maxPitchOffsetDeg * weight), -maxRad, maxRad);
+
+				Vector3 dir;
+				dir.x = cosf(pitchRad) * cosf(yaw);
+				dir.y = cosf(pitchRad) * sinf(yaw);
+				dir.z = -sinf(pitchRad);
+				return dir.Normalize();
+			}
+
 			GrenadeStepResult StepGrenadePhysics(const GameMap& map, Vector3& position,
 			                                     Vector3& velocity, float dt) {
 				GrenadeStepResult result;

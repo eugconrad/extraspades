@@ -682,6 +682,7 @@ namespace spades {
 			}
 
 			// set player input
+			player.SetGrenadeThrowPitchOffset(extra->GetGrenadeThrowPitchOffsetDeg());
 			player.SetInput(inp);
 			player.SetWeaponInput(winp);
 
