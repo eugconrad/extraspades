@@ -184,7 +184,8 @@ namespace spades {
 			// draw back face to avoid cheating.
 			// without this, players can see through blocks by
 			// covering themselves by ones.
-			RenderBackface();
+			if (!renderer.GetSceneDef().skipBackface)
+				RenderBackface();
 
 			device.ActiveTexture(0);
 			aoImage->Bind(IGLDevice::Texture2D);

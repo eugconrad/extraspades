@@ -231,7 +231,7 @@ namespace spades {
 			/** The colour the fog and the sky are drawn in: the Fog Colour times the
 			 * daylight. */
 			Vector3 GetFogColor() { return fogColor * GetDaylight(); }
-			float GetFogDistance() { return fogDistance; }
+			float GetFogDistance() { return sceneDef.fogEnabled ? fogDistance : 1.0e6F; }
 
 			/** The colour solid geometry fades to with distance: none when a fog filter
 			 * draws the fog over it afterwards. */

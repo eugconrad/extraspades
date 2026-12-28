@@ -434,7 +434,7 @@ namespace spades {
 		}
 
 		Vector3 GLRenderer::GetFullDaylightFogColorForSolidPass() {
-			if (settings.r_fogShadow && mapShadowRenderer)
+			if (settings.r_fogShadow && mapShadowRenderer && sceneDef.fogEnabled)
 				return MakeVector3(0, 0, 0);
 			else
 				return GetFullDaylightFogColor();
@@ -1196,7 +1196,7 @@ namespace spades {
 					std::swap(view, viewMatrix);
 					projectionViewMatrix = projectionMatrix * viewMatrix;
 
-					if (settings.r_fogShadow && mapShadowRenderer) {
+					if (settings.r_fogShadow && mapShadowRenderer && sceneDef.fogEnabled) {
 						GLProfiler::Context p(*profiler, "Volumetric Fog");
 
 						GLFramebufferManager::BufferHandle handle;
@@ -1308,7 +1308,7 @@ namespace spades {
 					handle = fbManager->StartPostProcessing();
 				}
 
-				if (settings.r_fogShadow && mapShadowRenderer) {
+				if (settings.r_fogShadow && mapShadowRenderer && sceneDef.fogEnabled) {
 					GLProfiler::Context p(*profiler, "Volumetric Fog");
 					if (settings.ShouldUseFogFilter2()) {
 						if (!fogFilter2)

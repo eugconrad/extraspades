@@ -965,12 +965,14 @@ namespace spades {
 					ApplyDynamicLight<SWFeatureLevel::None>(light);
 				lights.clear();
 
+				if (sceneDef.fogEnabled) {
 #if ENABLE_SSE2
-				if (static_cast<int>(featureLevel) >= static_cast<int>(SWFeatureLevel::SSE2))
-					ApplyFog<SWFeatureLevel::SSE2>();
-				else
+					if (static_cast<int>(featureLevel) >= static_cast<int>(SWFeatureLevel::SSE2))
+						ApplyFog<SWFeatureLevel::SSE2>();
+					else
 #endif
-					ApplyFog<SWFeatureLevel::None>();
+						ApplyFog<SWFeatureLevel::None>();
+				}
 
 				// Show the backdrop where nothing was drawn.
 				if (sceneDef.hasBackdrop) {
