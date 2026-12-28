@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "Client.h"
+#include <Extra/ExtraClientExtension.h>
 
 #include <Core/Bitmap.h>
 #include <Core/ConcurrentDispatch.h>
@@ -2647,6 +2648,7 @@ namespace spades {
 
 					if (cg_healScreenEffects)
 						DrawScreenEffect(false);
+					extra->DrawHud(*renderer);
 					if (cg_playerNames && !debugScreenVisible)
 						DrawHottrackedPlayerName();
 					if (cg_damageIndicators && !debugScreenVisible)
@@ -2667,6 +2669,8 @@ namespace spades {
 				}
 
 				if (shouldDrawHUD) {
+					if (!debugScreenVisible)
+						extra->DrawHudOverlays(*renderer, *fontManager);
 					// draw firstperson camera player HUD
 					if (IsFirstPerson(GetCameraMode()))
 						DrawFirstPersonHUD();

@@ -4,6 +4,7 @@ file(GLOB AUDIO_FILES Audio/*.cpp Audio/*.h)
 file(GLOB AUDIO_AL_FILES Audio/AL/*.cpp Audio/AL/*.h)
 set(BINPACK_FILES binpack2d/binpack2d.hpp)
 file(GLOB CLIENT_FILES Client/*.cpp Client/*.h)
+file(GLOB_RECURSE EXTRA_FILES Extra/*.cpp Extra/*.h)
 file(GLOB CORE_FILES Core/*.c Core/*.cpp Core/*.h)
 file(GLOB DRAW_GL_FILES Draw/OpenGL/*.cpp Draw/OpenGL/*.h)
 file(GLOB DRAW_SW_FILES Draw/SW/*.cpp Draw/SW/*.h)
@@ -59,7 +60,7 @@ if(WIN32)
 endif()
 
 add_executable(ZeroSpades
-	${AUDIO_FILES} ${AUDIO_AL_FILES} ${BINPACK_FILES} ${CLIENT_FILES}
+	${AUDIO_FILES} ${AUDIO_AL_FILES} ${BINPACK_FILES} ${CLIENT_FILES} ${EXTRA_FILES}
 	${CORE_FILES} ${PLATFORM_FILES} ${DRAW_GL_FILES} ${DRAW_SW_FILES} ${ENET_FILES}
 	${ENET_INCLUDE} ${GUI_FILES} ${GUI_COMPONENTS_FILES} ${GUI_UTILS_FILES} ${GUI_UI_FILES} ${IMPORTS_FILES} ${KISS_FILES}
 	${JSON_FILES} ${JSON_INCLUDE} ${UNZIP_FILES} ${SCRIPTBINDING_FILES}
@@ -167,6 +168,7 @@ source_group("Audio" FILES ${AUDIO_FILES})
 source_group("Audio\\AL" FILES ${AUDIO_AL_FILES})
 source_group("libs\\binpack2d" FILES ${BINPACK_FILES})
 source_group("Client" FILES ${CLIENT_FILES})
+source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Extra PREFIX "Extra" FILES ${EXTRA_FILES})
 source_group("Core" FILES ${CORE_FILES})
 source_group("Platform-specific" FILES ${PLATFORM_FILES})
 source_group("Draw\\OpenGL" FILES ${DRAW_GL_FILES})

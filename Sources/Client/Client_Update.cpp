@@ -22,6 +22,8 @@
 #include <cmath>
 
 #include "Client.h"
+#include <Extra/ExtraClientExtension.h>
+#include <Extra/Grenades/GrenadeVisualsModule.h>
 
 #include <Core/ConcurrentDispatch.h>
 #include <Core/Settings.h>
@@ -252,11 +254,15 @@ namespace spades {
 					teamOverlayHeld = false;
 				}
 
-				if (localPlayerIsSpectator) {
+				if (extra->IsFreecamEnabled()) {
+					UpdateLocalSpectator(dt);
+				} else if (localPlayerIsSpectator) {
 					UpdateLocalSpectator(dt);
 				} else if (localPlayerIsAlive) {
 					UpdateLocalPlayer(dt);
 				} else { // update dead
+					if (extra->ShouldUseFreeCameraWhileDead() && !followCameraState.enabled)
+						UpdateLocalSpectator(dt);
 					int count = (int)roundf(player.GetTimeToRespawn());
 					if (count != lastRespawnCount) {
 						if (count > 0 && count <= 3) {
@@ -321,6 +327,8 @@ namespace spades {
 			}
 
 			// Check if demo is paused - freeze game objects but allow camera movement
+			extra->Update(dt);
+
 			if (!isDemoPaused) {
 #if 0
 				// dynamic time step
@@ -500,6 +508,9 @@ namespace spades {
 				return;
 
 			auto& freeState = freeCameraState;
+
+			if (extra->UpdateFreecam(dt))
+				return;
 
 			Vector3 lastPos = freeState.position;
 			freeState.velocity *= powf(0.3F, dt);
@@ -685,6 +696,13 @@ namespace spades {
 			{
 				PlayerInput sentInput = inp;
 				WeaponInput sentWeaponInput = winp;
+
+				if (extra::GrenadeVisualsModule::IsTacticalGrenadesEnabled() &&
+				    player.IsToolGrenade() && sentWeaponInput.secondary) {
+					// Keep RMB impact-ready local while exposing normal grenade cooking remotely.
+					sentWeaponInput.primary = true;
+					sentWeaponInput.secondary = false;
+				}
 
 				activeNet->SendPlayerInput(sentInput);
 				activeNet->SendWeaponInput(sentWeaponInput);
@@ -1072,7 +1090,7 @@ namespace spades {
 			stmp::optional<const Grenade&> g) {
 			SPADES_MARK_FUNCTION();
 
-			if (g && p.IsLocalPlayer())
+			if (g && p.IsLocalPlayer() && !extra->ShouldBlockGameplayActions())
 				activeNet->SendGrenade(*g);
 
 			if (!IsMuted()) {
@@ -1291,6 +1309,7 @@ namespace spades {
 				if (curStreak > bestStreak)
 					bestStreak = curStreak;
 				curStreak = 0;
+				extra->OnLocalPlayerDied();
 			} else {
 				// play hit sound for non local player: see BullethitPlayer
 				if (!IsMuted() && (kt == KillTypeWeapon || kt == KillTypeHeadshot)) {
@@ -1338,6 +1357,8 @@ namespace spades {
 							audioDevice->PlayLocal(c.GetPointerOrNull(), param);
 						}
 					}
+
+					extra->OnLocalPlayerKilled(killer, victim, kt);
 				}
 			}
 
@@ -1633,6 +1654,8 @@ namespace spades {
 			}
 
 			if (byLocalPlayer) {
+				if (extra->ShouldBlockGameplayActions())
+					return;
 				activeNet->SendHit(hurtPlayer.GetId(), type);
 
 				// register bullet hits
@@ -1825,7 +1848,39 @@ namespace spades {
 			if (isFirstPerson)
 				vel *= 2.0F;
 
-			AddLocalEntity(stmp::make_unique<Tracer>(*this, muzzlePos, hitPos, vel, shotgun));
+			Vector4 tracerColor = MakeVector4(1.0F, 1.0F, 1.0F, 1.0F);
+			if (world && p.GetTeamId() < 2)
+				tracerColor = ConvertColorRGBA(world->GetTeamColor(p.GetTeamId()));
+
+			const bool enhanced = extra->IsEnhancedTracersEnabled();
+			const bool hideOwnFirstPerson =
+			  enhanced && p.IsLocalPlayer() && isFirstPerson &&
+			  !extra->ShouldDrawFirstPersonTracers();
+
+			if (!hideOwnFirstPerson) {
+				Tracer::Options opts;
+				if (enhanced) {
+					opts.useCustomStyle = true;
+					opts.color = extra->ShouldUseTracerTeamColors()
+					               ? tracerColor
+					               : (shotgun ? MakeVector4(0.0F, 0.0F, 0.0F, 1.0F)
+					                          : MakeVector4(1.0F, 0.6F, 0.2F, 1.0F));
+					opts.holdTime = extra->GetTracerHoldTime();
+					opts.fadeTime = extra->GetTracerFadeTime();
+					const int ownerId = p.GetId();
+					opts.onDestroy = [this, ownerId](Tracer* t) {
+						if (extra)
+							extra->UnregisterTracer(ownerId, t);
+					};
+				}
+				auto tracer = stmp::make_unique<Tracer>(*this, muzzlePos, hitPos, vel, shotgun,
+				                                        std::move(opts));
+				if (enhanced)
+					extra->RegisterTracer(p.GetId(), tracer.get());
+				AddLocalEntity(std::move(tracer));
+			}
+
+			extra->OnBulletShot(p.GetId(), muzzlePos, hitPos, tracerColor, p.GetWeaponType());
 			AddLocalEntity(stmp::make_unique<MapViewTracer>(muzzlePos, hitPos));
 		}
 
@@ -2003,10 +2058,14 @@ namespace spades {
 
 		void Client::LocalPlayerBlockAction(spades::IntVector3 v, BlockActionType type) {
 			SPADES_MARK_FUNCTION();
+			if (extra->ShouldBlockGameplayActions())
+				return;
 			activeNet->SendBlockAction(v, type);
 		}
 		void Client::LocalPlayerCreatedLineBlock(spades::IntVector3 v1, spades::IntVector3 v2) {
 			SPADES_MARK_FUNCTION();
+			if (extra->ShouldBlockGameplayActions())
+				return;
 			activeNet->SendBlockLine(v1, v2);
 		}
 

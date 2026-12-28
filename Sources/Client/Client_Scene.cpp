@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "Client.h"
+#include <Extra/ExtraClientExtension.h>
 
 #include <Core/ConcurrentDispatch.h>
 #include <Core/Settings.h>
@@ -93,6 +94,9 @@ namespace spades {
 
 			Player& p = maybePlayer.value();
 
+			if (extra->IsFreecamEnabled())
+				return ClientCameraMode::Free;
+
 			bool localPlayerIsSpectating = p.IsSpectator() || staffSpectating;
 			bool isStaff = activeNet->GetGameProperties()->isStaff;
 
@@ -112,6 +116,8 @@ namespace spades {
 						return ClientCameraMode::ThirdPersonFollow;
 				} else {
 					if (localPlayerIsSpectating) {
+						return ClientCameraMode::Free;
+					} else if (extra->ShouldUseFreeCameraWhileDead()) {
 						return ClientCameraMode::Free;
 					} else {
 						// Look at your own cadaver!
@@ -181,7 +187,9 @@ namespace spades {
 			if (cg_classicZoom)
 				delta = 1.0F;
 
-			return 1.0F + (3.0F - 2.0F * powf(aimDownState, 1.5F)) * powf(aimDownState, 3.0F) * delta;
+			float zoom =
+			  1.0F + (3.0F - 2.0F * powf(aimDownState, 1.5F)) * powf(aimDownState, 3.0F) * delta;
+			return extra->ApplyAdsZoomScale(zoom);
 		}
 
 		SceneDefinition Client::CreateSceneDefinition() {
@@ -551,6 +559,8 @@ namespace spades {
 
 			SPAssert(!def.viewOrigin.IsNaN());
 
+			extra->ApplySceneDefinition(def);
+
 			def.radialBlur = std::min(def.radialBlur, 1.0F);
 
 			return def;
@@ -730,6 +740,8 @@ namespace spades {
 				for (const auto& nade : world->GetAllGrenades())
 					AddGrenadeToScene(*nade);
 
+				extra->DrawWorld(*renderer);
+
 				for (const auto& c : corpses) {
 					if ((c->GetCenter() - lastSceneDef.viewOrigin).GetSquaredLength2D() > FOG_DISTANCE_SQ)
 						continue;
@@ -746,6 +758,8 @@ namespace spades {
 
 				if (maybePlayer) { // localplayer exists
 					Player& p = maybePlayer.value();
+
+					extra->DrawTrajectory(*renderer);
 
 					// draw block cursor
 					if (p.IsToolBlock() && p.IsReadyToUseTool() && CanLocalPlayerUseTool()) {

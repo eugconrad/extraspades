@@ -24,6 +24,7 @@
 #include <iterator>
 
 #include "Client.h"
+#include <Extra/ExtraClientExtension.h>
 
 #include <Core/ConcurrentDispatch.h>
 #include <Core/Settings.h>
@@ -124,6 +125,7 @@ namespace spades {
 
 			damageIndicators.clear();
 			soundFeedbackIndicators.clear();
+			extra->OnClearLocalEntities();
 			localEntities.clear();
 			grenadeTracers.clear();
 

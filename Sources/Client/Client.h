@@ -81,6 +81,9 @@ namespace spades {
 		class ClientUI;
 		class PieMenuView;
 		class Teamplay;
+		namespace extra {
+			class ExtraClientExtension;
+		}
 
 		class Client : public IWorldListener, public gui::View {
 			friend class ScoreboardView;
@@ -192,6 +195,7 @@ namespace spades {
 			// Always allocated; it simply stays empty when the server does not
 			// negotiate the extension.
 			std::unique_ptr<Teamplay> teamplay;
+			std::unique_ptr<extra::ExtraClientExtension> extra;
 
 			// player state
 			PlayerInput playerInput;
@@ -837,6 +841,15 @@ namespace spades {
 
 			/** What the Teamplay extension has made this client remember. */
 			const Teamplay& GetTeamplay() const { return *teamplay; }
+
+			// ── ExtraSpades public host API (no friend classes) ──
+			void ShowNotice(const std::string& message);
+			void ClearTransientInputState();
+			void SendIdlePlayerInput();
+			const PlayerInput& GetRawPlayerInput() const { return playerInput; }
+			void GetFreeCameraPose(Vector3& outPos, float& outYaw, float& outPitch) const;
+			void SetFreeCameraPose(const Vector3& pos, float yaw, float pitch);
+			bool IsFreecamActive() const;
 
 			void PlayerSentChatMessage(Player&, bool global, const std::string&);
 			void ServerSentMessage(bool system, const std::string&);

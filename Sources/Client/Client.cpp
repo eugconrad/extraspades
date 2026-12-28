@@ -48,6 +48,7 @@
 #include "ScoreboardView.h"
 #include "TCProgressView.h"
 #include "Teamplay.h"
+#include <Extra/ExtraClientExtension.h>
 
 #include "BloodMarks.h"
 #include <Gui/UI/Components/SoftwareCursor.h>
@@ -222,6 +223,7 @@ namespace spades {
 				Handle<gui::ILimboMenuHost>(hostAdapter.GetPointerOrNull()), *renderer,
 				*fontManager, *cursor);
 			teamplay = stmp::make_unique<Teamplay>();
+			extra = stmp::make_unique<extra::ExtraClientExtension>(*this);
 			scriptedUI = Handle<ClientUI>::New(renderer.GetPointerOrNull(),
 				audioDev.GetPointerOrNull(), fontManager.GetPointerOrNull(), this);
 
@@ -256,6 +258,7 @@ namespace spades {
 			// Marks and pings do not survive a map change. The Config belongs to the
 			// connection, so its bitmask and north carry into the new world.
 			teamplay->ClearTransientState();
+			extra->OnWorldReset();
 			teamOverlayHeld = false;
 			teamOverlayAlpha = 0.0F;
 
@@ -1596,6 +1599,52 @@ namespace spades {
 
 			followedPlayerId = nextId;
 			followCameraState.enabled = IsDemoMode() || staffSpectating || (followedPlayerId != localPlayerId);
+		}
+
+		void Client::ShowNotice(const std::string& message) {
+			ShowAlert(message, AlertType::Notice);
+		}
+
+		void Client::ClearTransientInputState() {
+			playerInput = PlayerInput();
+			weapInput = WeaponInput();
+			keypadInput = KeypadInput();
+			reloadKeyPressed = false;
+			aimingDownSight = false;
+
+			if (world) {
+				if (stmp::optional<Player&> maybeLocal = world->GetLocalPlayer()) {
+					Player& localPlayer = maybeLocal.value();
+					localPlayer.SetInput(PlayerInput());
+					localPlayer.SetWeaponInput(WeaponInput());
+					localPlayer.SetBlockCursorDragging(false);
+				}
+			}
+		}
+
+		void Client::SendIdlePlayerInput() {
+			if (!activeNet || !world || !world->GetLocalPlayer())
+				return;
+			activeNet->SendPlayerInput(PlayerInput());
+			activeNet->SendWeaponInput(WeaponInput());
+		}
+
+		void Client::GetFreeCameraPose(Vector3& outPos, float& outYaw, float& outPitch) const {
+			outPos = freeCameraState.position;
+			outYaw = followAndFreeCameraState.yaw;
+			outPitch = followAndFreeCameraState.pitch;
+		}
+
+		void Client::SetFreeCameraPose(const Vector3& pos, float yaw, float pitch) {
+			freeCameraState.position = pos;
+			freeCameraState.velocity = MakeVector3(0.0F, 0.0F, 0.0F);
+			followAndFreeCameraState.yaw = yaw;
+			followAndFreeCameraState.pitch = pitch;
+			followCameraState.enabled = false;
+		}
+
+		bool Client::IsFreecamActive() const {
+			return extra && extra->IsFreecamEnabled();
 		}
 	} // namespace client
 } // namespace spades

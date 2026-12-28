@@ -20,6 +20,7 @@
  */
 
 #include "Client.h"
+#include <Extra/ExtraClientExtension.h>
 
 #include <cstdio>
 
@@ -393,6 +394,11 @@ namespace spades {
 					if (!down)
 						scriptedUI->SetIgnored("");
 				}
+				return;
+			}
+
+			if (!gui::ConsoleScreen::IsConsoleOpen() && !IsLimboViewActive() &&
+			    !AcceptsTextInput() && extra->HandleKeyEvent(name, down)) {
 				return;
 			}
 
@@ -816,6 +822,8 @@ namespace spades {
 					case ClientCameraMode::FirstPersonFollow:
 					case ClientCameraMode::ThirdPersonFollow:
 					case ClientCameraMode::Free: {
+						if (extra->IsFreecamEnabled() && cameraMode == ClientCameraMode::Free)
+							break;
 						if (CheckKey(cg_keyAttack, name)) {
 							if (down) {
 								// reset zoom
@@ -910,7 +918,7 @@ namespace spades {
 					}
 
 					// player is alive and not spectating
-					if (localPlayerIsAlive) {
+					if (localPlayerIsAlive && !extra->IsFreecamEnabled()) {
 						if (p.IsToolBlock()) {
 							if (paletteView->KeyInput(name, down))
 								return;
@@ -960,10 +968,14 @@ namespace spades {
 				} else if (CheckKey(cg_keyJump, name)) {
 					playerInput.jump = down;
 				} else if (CheckKey(cg_keyAttack, name)) {
+					if (extra->IsFreecamEnabled())
+						return;
 					weapInput.primary = down;
 					if (p.IsToolWeapon() && weapInput.primary && !CanLocalPlayerUseWeapon())
 						PlayerDryFiredWeapon(p);
 				} else if (CheckKey(cg_keyAltAttack, name)) {
+					if (extra->IsFreecamEnabled())
+						return;
 					weapInput.secondary = down;
 					if (p.IsToolWeapon() && !cg_holdAimDownSight) {
 						Weapon& w = p.GetWeapon();
@@ -971,33 +983,35 @@ namespace spades {
 							aimingDownSight = !aimingDownSight;
 					}
 				} else if (CheckKey(cg_keyReloadWeapon, name)) {
+					if (extra->IsFreecamEnabled())
+						return;
 					reloadKeyPressed = down;
 				} else if (CheckKey(cg_keyToolSpade, name) && down) {
-					if (!localPlayerIsSpectator && localPlayerIsAlive)
+					if (!localPlayerIsSpectator && !extra->IsFreecamEnabled() && localPlayerIsAlive)
 						SetSelectedTool(Player::ToolSpade);
 				} else if (CheckKey(cg_keyToolBlock, name) && down) {
-					if (!localPlayerIsSpectator && localPlayerIsAlive) {
+					if (!localPlayerIsSpectator && !extra->IsFreecamEnabled() && localPlayerIsAlive) {
 						if (p.IsToolSelectable(Player::ToolBlock))
 							SetSelectedTool(Player::ToolBlock);
 						else
 							ShowAlert(_Tr("Client", "Out of Blocks"), AlertType::Error);
 					}
 				} else if (CheckKey(cg_keyToolWeapon, name) && down) {
-					if (!localPlayerIsSpectator && localPlayerIsAlive) {
+					if (!localPlayerIsSpectator && !extra->IsFreecamEnabled() && localPlayerIsAlive) {
 						if (p.IsToolSelectable(Player::ToolWeapon))
 							SetSelectedTool(Player::ToolWeapon);
 						else
 							ShowAlert(_Tr("Client", "Out of Ammo"), AlertType::Error);
 					}
 				} else if (CheckKey(cg_keyToolGrenade, name) && down) {
-					if (!localPlayerIsSpectator && localPlayerIsAlive) {
+					if (!localPlayerIsSpectator && !extra->IsFreecamEnabled() && localPlayerIsAlive) {
 						if (p.IsToolSelectable(Player::ToolGrenade))
 							SetSelectedTool(Player::ToolGrenade);
 						else
 							ShowAlert(_Tr("Client", "Out of Grenades"), AlertType::Error);
 					}
 				} else if (CheckKey(cg_keyLastTool, name) && down) {
-					if (!localPlayerIsSpectator && localPlayerIsAlive) {
+					if (!localPlayerIsSpectator && !extra->IsFreecamEnabled() && localPlayerIsAlive) {
 						if (hasLastTool && p.IsToolSelectable(lastTool)) {
 							hasLastTool = false;
 							SetSelectedTool(lastTool);
@@ -1019,7 +1033,7 @@ namespace spades {
 					else
 						scriptedUI->ExitChatPeek();
 				} else if (CheckKey(cg_keyCaptureColor, name) && down) {
-					if (!localPlayerIsSpectator && localPlayerIsAlive && p.IsToolBlock())
+					if (!localPlayerIsSpectator && !extra->IsFreecamEnabled() && localPlayerIsAlive && p.IsToolBlock())
 						CaptureColor();
 				} else if (CheckKey(cg_keyChangeMapScale, name) && down) {
 					if (!largeMapView->IsZoomed()) {
@@ -1117,7 +1131,7 @@ namespace spades {
 					TakeMapShot();
 				} else if (CheckKey(cg_keyFlashlight, name) && down) {
 					// spectators and dead players shouldn't be able to toggle the flashlight
-					if (!localPlayerIsSpectator && localPlayerIsAlive) {
+					if (!localPlayerIsSpectator && !extra->IsFreecamEnabled() && localPlayerIsAlive) {
 						if (net->IsFlashlightSynchronized()) {
 							// The switch the server relays back lights it.
 							net->SendFlashlight(!p.IsFlashlightOn());
@@ -1129,6 +1143,9 @@ namespace spades {
 				} else if (CheckKey(cg_keyAutoFocus, name) && down && cg_manualFocus) {
 					autoFocusEnabled = true;
 				} else if ((name == "WheelUp" || name == "WheelDown") && down) {
+					if (extra->HandleWheelEvent(name))
+						return;
+
 					// When DoF control is enabled,
 					// tool switch is overrided by focal length control.
 					bool rev = (int)cg_switchToolByWheel > 0;
@@ -1138,8 +1155,8 @@ namespace spades {
 							dist = std::min(dist + 0.01F, 1.0F);
 							targetFocalLength = 1.0F / dist;
 							autoFocusEnabled = false;
-						} else if (!localPlayerIsSpectator && localPlayerIsAlive &&
-								   cg_switchToolByWheel) {
+						} else if (!localPlayerIsSpectator && !extra->IsFreecamEnabled() &&
+								   localPlayerIsAlive && cg_switchToolByWheel) {
 							Player::ToolType t = p.GetTool();
 							do {
 								switch (t) {
@@ -1158,8 +1175,8 @@ namespace spades {
 							dist = std::max(dist - 0.01F, 1.0F / 128.0F);
 							targetFocalLength = 1.0F / dist;
 							autoFocusEnabled = false;
-						} else if (!localPlayerIsSpectator && localPlayerIsAlive &&
-								   cg_switchToolByWheel) {
+						} else if (!localPlayerIsSpectator && !extra->IsFreecamEnabled() &&
+								   localPlayerIsAlive && cg_switchToolByWheel) {
 							Player::ToolType t = p.GetTool();
 							do {
 								switch (t) {
