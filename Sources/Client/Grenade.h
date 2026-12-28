@@ -21,6 +21,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <Core/Math.h>
 
 #define GRENADE_DAMAGE_RADIUS 16
@@ -32,6 +33,7 @@ namespace spades {
 
 		class Grenade {
 			World& world;
+			uint64_t uniqueId;
 			int ownerId;
 			float fuse;
 			Vector3 position;
@@ -57,6 +59,7 @@ namespace spades {
 			/** @return damage given to a player standing at ``playerPosition``.*/
 			int GetDamage(const Vector3& playerPosition) const;
 
+			uint64_t GetUniqueId() const { return uniqueId; }
 			int GetOwnerId() const { return ownerId; }
 			Vector3 GetPosition() const { return position; }
 			Vector3 GetVelocity() const { return velocity; }

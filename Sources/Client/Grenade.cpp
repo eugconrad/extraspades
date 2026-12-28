@@ -25,11 +25,16 @@
 #include "IWorldListener.h"
 #include "World.h"
 #include <Core/Debug.h>
+#include <Extra/Grenades/GrenadeSimulation.h>
 
 namespace spades {
 	namespace client {
+		namespace {
+			uint64_t g_nextGrenadeUniqueId = 1;
+		} // namespace
+
 		Grenade::Grenade(World& w, int ownerId, Vector3 pos, Vector3 vel, float fuse)
-			: world{w}, ownerId{ownerId} {
+			: world{w}, uniqueId{g_nextGrenadeUniqueId++}, ownerId{ownerId} {
 			SPADES_MARK_FUNCTION();
 
 			position = pos;
@@ -82,44 +87,15 @@ namespace spades {
 		int Grenade::MoveGrenade(float fsynctics) {
 			SPADES_MARK_FUNCTION();
 
-			Vector3 oldPos = position; // old position
-
-			float f = fsynctics * 32.0F;
-			velocity.z += fsynctics;
-			position += velocity * f;
-
 			const Handle<GameMap> m = world.GetMap();
+			const extra::GrenadeStepResult step =
+			  extra::StepGrenadePhysics(*m, position, velocity, fsynctics);
 
-			// Collision
-			IntVector3 lp = position.Floor();
-			IntVector3 lp2 = oldPos.Floor();
-
-			int ret = 0; // we didn't hit anything, no collision
-			if (lp.z >= 63 && lp2.z < 63)
-				ret = -1; // under water
-
-			if (m->ClipWorld(lp.x, lp.y, lp.z)) {
-				ret = 1; // hit a wall
-				if (fabsf(velocity.x) > BOUNCE_SOUND_THRESHOLD ||
-					fabsf(velocity.y) > BOUNCE_SOUND_THRESHOLD ||
-					fabsf(velocity.z) > BOUNCE_SOUND_THRESHOLD)
-					ret = 2; // play sound
-
-				if (lp.z != lp2.z && ((lp.x == lp2.x && lp.y == lp2.y)
-					|| !m->ClipWorld(lp.x, lp.y, lp2.z)))
-					velocity.z = -velocity.z;
-				else if (lp.x != lp2.x && ((lp.y == lp2.y && lp.z == lp2.z)
-					|| !m->ClipWorld(lp2.x, lp.y, lp.z)))
-					velocity.x = -velocity.x;
-				else if (lp.y != lp2.y && ((lp.x == lp2.x && lp.z == lp2.z)
-					|| !m->ClipWorld(lp.x, lp2.y, lp.z)))
-					velocity.y = -velocity.y;
-
-				position = oldPos; // set back to old position
-				velocity *= 0.36F; // lose some velocity due to friction
-			}
-
-			return ret;
+			if (step.hitWall)
+				return step.playBounceSound ? 2 : 1;
+			if (step.enteredWater)
+				return -1;
+			return 0;
 		}
 
 		int Grenade::GetDamage(const Vector3& playerPosition) const {
