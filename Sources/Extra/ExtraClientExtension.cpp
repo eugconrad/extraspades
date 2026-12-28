@@ -81,6 +81,23 @@ namespace spades {
 				grenades.DrawHud(renderer, fontManager, bottomRight, hudColor, toggleKeyLabel);
 			}
 
+			void ExtraClientExtension::ApplySprintPriority(Player& player,
+			                                               ClientPlayer* clientPlayer,
+			                                               bool pieMenuOpen,
+			                                               bool effectiveSecondary,
+			                                               PlayerInput& inp,
+			                                               const WeaponInput& winp) const {
+				sprintPriority.ApplyToLocalInput(player, clientPlayer, pieMenuOpen,
+				                                 effectiveSecondary, inp, winp);
+			}
+
+			void ExtraClientExtension::OnSprintKeyDown(Player& player,
+			                                           const WeaponInput& weapInput,
+			                                           bool holdAds,
+			                                           bool& aimingDownSight) const {
+				sprintPriority.OnSprintKeyDown(player, weapInput, holdAds, aimingDownSight);
+			}
+
 			void ExtraClientExtension::RegisterTracer(int playerId, Tracer* tracer) {
 				bulletTrails.RegisterTracer(playerId, tracer);
 			}

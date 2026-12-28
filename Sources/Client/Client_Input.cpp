@@ -963,6 +963,11 @@ namespace spades {
 					playerInput.crouch = down;
 				} else if (CheckKey(cg_keySprint, name)) {
 					playerInput.sprint = down;
+					if (down && !localPlayerIsSpectator && localPlayerIsAlive &&
+					    !extra->IsFreecamEnabled()) {
+						extra->OnSprintKeyDown(p, weapInput, static_cast<bool>(cg_holdAimDownSight),
+						                       aimingDownSight);
+					}
 				} else if (CheckKey(cg_keySneak, name)) {
 					playerInput.sneak = down;
 				} else if (CheckKey(cg_keyJump, name)) {
@@ -971,7 +976,8 @@ namespace spades {
 					if (extra->IsFreecamEnabled())
 						return;
 					weapInput.primary = down;
-					if (p.IsToolWeapon() && weapInput.primary && !CanLocalPlayerUseWeapon())
+					if (p.IsToolWeapon() && weapInput.primary &&
+					    !CanLocalPlayerUseWeapon(extra->IsSprintInterruptEnabled()))
 						PlayerDryFiredWeapon(p);
 				} else if (CheckKey(cg_keyAltAttack, name)) {
 					if (extra->IsFreecamEnabled())

@@ -39,6 +39,7 @@
 #include "NetClient.h"
 #include <Core/Bitmap.h>
 #include <Core/Settings.h>
+#include <Extra/Input/SprintPriorityModule.h>
 #include <ScriptBindings/IBlockSkin.h>
 #include <ScriptBindings/IGrenadeSkin.h>
 #include <ScriptBindings/ISpadeSkin.h>
@@ -506,7 +507,12 @@ namespace spades {
 				if (sprintState > 1.0F)
 					sprintState = 1.0F;
 			} else {
-				sprintState -= dt * 3.0F;
+				const float decayRate =
+				  (isLocalPlayer && extra::SprintPriorityModule::IsEnabled() &&
+				   (actualWeapInput.primary || actualWeapInput.secondary || aimDownState > 0.0F))
+				    ? 12.0F
+				    : 3.0F;
+				sprintState -= dt * decayRate;
 				if (sprintState < 0.0F)
 					sprintState = 0.0F;
 			}

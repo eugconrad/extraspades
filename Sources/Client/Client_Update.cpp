@@ -102,7 +102,7 @@ namespace spades {
 			return p->GetAimDownState();
 		}
 
-		bool Client::CanLocalPlayerUseTool() {
+		bool Client::CanLocalPlayerUseTool(bool ignoreSprint) {
 			if (!world)
 				return false;
 			stmp::optional<Player&> p = world->GetLocalPlayer();
@@ -110,10 +110,16 @@ namespace spades {
 				return false;
 
 			stmp::optional<ClientPlayer&> clientPlayer = GetLocalClientPlayer();
+			if (!clientPlayer)
+				return false;
 
 			// Player is unable to use a tool while/soon after sprinting
-			if (clientPlayer->GetSprintState() > 0 || p->GetInput().sprint)
-				return false;
+			if (!ignoreSprint) {
+				const bool sprintDelayActive =
+				  !extra->IsSprintInterruptEnabled() && clientPlayer->GetSprintState() > 0;
+				if (sprintDelayActive || p->GetInput().sprint)
+					return false;
+			}
 
 			// Player is unable to use a tool while switching to another tool
 			if (clientPlayer->IsChangingTool())
@@ -122,8 +128,8 @@ namespace spades {
 			return true;
 		}
 
-		bool Client::CanLocalPlayerUseWeapon() {
-			if (!CanLocalPlayerUseTool())
+		bool Client::CanLocalPlayerUseWeapon(bool ignoreSprint) {
+			if (!CanLocalPlayerUseTool(ignoreSprint))
 				return false;
 
 			// Player is unable to use weapon while reloading (except shotgun)
@@ -656,8 +662,17 @@ namespace spades {
 			if (inp.jump && !player.IsOnGroundOrWade())
 				inp.jump = false;
 
+			// Interrupt sprint immediately when shooting, aiming, cooking grenades, digging, etc.
+			const bool pieMenuOpen = pieMenuView && pieMenuView->IsOpen();
+			const bool effectiveSecondary = isToggleADSMode ? aimingDownSight : winp.secondary;
+			auto localClientPlayer = GetLocalClientPlayer();
+			ClientPlayer* cp = localClientPlayer ? &localClientPlayer.value() : nullptr;
+			extra->ApplySprintPriority(player, cp, pieMenuOpen, effectiveSecondary, inp, winp);
+
 			// can't use a tool while sprinting or switching to another tool, etc.
-			if (!CanLocalPlayerUseTool()) {
+			const bool allowInterruptedToolUse =
+			  extra->IsSprintInterruptEnabled() && !inp.sprint;
+			if (!CanLocalPlayerUseTool(allowInterruptedToolUse)) {
 				winp.primary = false;
 				winp.secondary = false;
 				aimingDownSight = false;

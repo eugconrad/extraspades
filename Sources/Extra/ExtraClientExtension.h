@@ -12,17 +12,21 @@
 #include <Extra/Camera/CameraModule.h>
 #include <Extra/Feedback/KillFeedbackModule.h>
 #include <Extra/Grenades/GrenadeVisualsModule.h>
+#include <Extra/Input/SprintPriorityModule.h>
 #include <Extra/Render/ExtraVisualAssets.h>
 #include <Extra/Trails/BulletTrailsModule.h>
 
 namespace spades {
 	namespace client {
 		class Client;
+		class ClientPlayer;
 		class FontManager;
 		class IRenderer;
 		class Player;
 		class Tracer;
+		struct PlayerInput;
 		struct SceneDefinition;
+		struct WeaponInput;
 
 		namespace extra {
 			/**
@@ -36,6 +40,7 @@ namespace spades {
 				BulletTrailsModule bulletTrails;
 				GrenadeVisualsModule grenades;
 				KillFeedbackModule killFeedback;
+				SprintPriorityModule sprintPriority;
 
 			public:
 				explicit ExtraClientExtension(Client& client);
@@ -64,6 +69,15 @@ namespace spades {
 				float GetGrenadeThrowPitchOffsetDeg() const {
 					return grenades.GetActiveThrowPitchOffsetDeg();
 				}
+
+				bool IsSprintInterruptEnabled() const {
+					return SprintPriorityModule::IsEnabled();
+				}
+				void ApplySprintPriority(Player& player, ClientPlayer* clientPlayer,
+				                         bool pieMenuOpen, bool effectiveSecondary,
+				                         PlayerInput& inp, const WeaponInput& winp) const;
+				void OnSprintKeyDown(Player& player, const WeaponInput& weapInput,
+				                     bool holdAds, bool& aimingDownSight) const;
 
 				bool IsFreecamEnabled() const { return camera.IsFreecamEnabled(); }
 				bool ShouldBlockGameplayActions() const { return camera.IsFreecamEnabled(); }

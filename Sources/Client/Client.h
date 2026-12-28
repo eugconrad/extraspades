@@ -836,8 +836,8 @@ namespace spades {
 			const Teamplay& GetTeamplay() const { return *teamplay; }
 
 			// ── ExtraSpades public host API (no friend classes) ──
-			bool CanLocalPlayerUseTool();
-			bool CanLocalPlayerUseWeapon();
+			bool CanLocalPlayerUseTool(bool ignoreSprint = false);
+			bool CanLocalPlayerUseWeapon(bool ignoreSprint = false);
 			bool CanLocalPlayerReloadWeapon();
 			stmp::optional<ClientPlayer&> GetLocalClientPlayer();
 			void ShowNotice(const std::string& message);

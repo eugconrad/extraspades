@@ -25,6 +25,7 @@ namespace spades {
 				"es_adsZoomMin",
 				"es_adsZoomMax",
 				"es_adsZoomStep",
+				"es_sprintInterrupt",
 				"es_tracersEnhanced",
 				"es_tracersTeamColor",
 				"es_tracersFirstPerson",
@@ -97,6 +98,13 @@ namespace spades {
 			                         1.0F, 10.0F, 0.25F, NumberFormatter(2, "x"));
 			layouter->AddSliderField(_Tr("ExtraSpades", "ADS Zoom Step"), "es_adsZoomStep",
 			                         0.05F, 1.0F, 0.05F, NumberFormatter(2, "x"));
+
+			layouter->AddToggleField(_Tr("ExtraSpades", "Actions Interrupt Sprint"),
+			                         "es_sprintInterrupt");
+			layouter->AddHelp(_Tr("ExtraSpades",
+			                      "Gives shooting, aiming, grenades, digging, and block "
+			                      "placement priority over sprint, stopping sprint "
+			                      "immediately when you act."));
 
 			// -- Tracers & Bullet Trails --
 			layouter->AddHeading(_Tr("ExtraSpades", "Tracers & Trails"));
