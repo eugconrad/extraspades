@@ -17,8 +17,10 @@ DEFINE_SPADES_SETTING(cg_tracerLights, "0");
 
 namespace spades {
 	namespace client {
-		Tracer::Tracer(Client& _client, Vector3 p1, Vector3 p2, float bulletVel, bool shotgun)
-		    : client(_client), startPos(p1), velocity(bulletVel), shotgun(shotgun) {
+		Tracer::Tracer(Client& _client, Vector3 p1, Vector3 p2, float bulletVel, bool shotgun,
+		               Options options)
+		    : client(_client), startPos(p1), velocity(bulletVel), shotgun(shotgun),
+		      options(std::move(options)) {
 			dir = p2 - p1;
 			length = dir.GetLength();
 			dir = dir.Normalize();
@@ -42,9 +44,18 @@ namespace spades {
 		}
 
 		bool Tracer::Update(float dt) {
+			if (forceExpire)
+				return false;
+
+			if (options.useCustomStyle) {
+				age += dt;
+				if (age > options.holdTime + options.fadeTime)
+					return false;
+			}
+
 			if (!firstUpdate) {
 				curDistance += dt * velocity;
-				if (curDistance > length)
+				if (curDistance > length && (!options.useCustomStyle || age >= options.holdTime))
 					return false;
 			}
 			firstUpdate = false;
@@ -52,7 +63,21 @@ namespace spades {
 		}
 
 		void Tracer::Render3D() {
-			Vector4 col = shotgun ? MakeVector4(0, 0, 0, 0.25) : MakeVector4(1, 0.6F, 0.2F, 0);
+			Vector4 col;
+			float alphaScale = 1.0F;
+			if (options.useCustomStyle) {
+				col = options.color;
+				if (shotgun)
+					col *= 0.7F;
+				if (age > options.holdTime) {
+					const float fade = std::max(0.01F, options.fadeTime);
+					alphaScale = Clamp(1.0F - (age - options.holdTime) / fade, 0.0F, 1.0F);
+				}
+				if (alphaScale <= 0.0F)
+					return;
+			} else {
+				col = shotgun ? MakeVector4(0, 0, 0, 0.25) : MakeVector4(1, 0.6F, 0.2F, 0);
+			}
 
 			IRenderer& r = client.GetRenderer();
 			if (r.IsRendererSW()) { // SWRenderer doesn't support long sprites (yet)
@@ -67,7 +92,7 @@ namespace spades {
 				Vector3 pos1 = startPos + dir * startDist;
 				Vector3 pos2 = startPos + dir * endDist;
 
-				col.w = 1.0F;
+				col.w = alphaScale;
 				r.AddDebugLine(pos1, pos2, col);
 			} else {
 				const auto& viewOrigin = client.GetLastSceneDef().viewOrigin;
@@ -91,8 +116,23 @@ namespace spades {
 					float distToViewer = (pos2 - viewOrigin).GetLength();
 					float radius = 0.002F * distToViewer;
 
-					r.SetColorAlphaPremultiplied(col * 0.4F);
-					r.AddLongSprite(*image, pos1, pos2, radius);
+					if (options.useCustomStyle) {
+						const float haloAlpha = alphaScale * 0.38F;
+						r.SetColorAlphaPremultiplied(
+						  MakeVector4(col.x * haloAlpha, col.y * haloAlpha, col.z * haloAlpha,
+						              haloAlpha));
+						r.AddLongSprite(*image, pos1, pos2, radius * 1.15F);
+
+						if (!shotgun) {
+							const float coreAlpha = alphaScale * 0.78F;
+							r.SetColorAlphaPremultiplied(
+							  MakeVector4(coreAlpha, coreAlpha, coreAlpha, coreAlpha));
+							r.AddLongSprite(*image, pos1, pos2, radius * 0.48F);
+						}
+					} else {
+						r.SetColorAlphaPremultiplied(col * 0.4F);
+						r.AddLongSprite(*image, pos1, pos2, radius);
+					}
 				}
 
 				// Add subtle dynamic light
@@ -111,7 +151,7 @@ namespace spades {
 					DynamicLightParam light;
 					light.origin = pos1;
 					light.point2 = pos2;
-					light.color = MakeVector3(col.x, col.y, col.z) * 0.1F *
+					light.color = MakeVector3(col.x, col.y, col.z) * 0.1F * alphaScale *
 					              ((endDist - startDist) / visibleLength);
 					light.radius = 10.0F;
 					light.type = DynamicLightTypeLinear;
@@ -121,6 +161,9 @@ namespace spades {
 			}
 		}
 
-		Tracer::~Tracer() {}
+		Tracer::~Tracer() {
+			if (options.onDestroy)
+				options.onDestroy(this);
+		}
 	} // namespace client
 } // namespace spades
